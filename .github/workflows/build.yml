@@ -1,0 +1,39 @@
+name: Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the streak rules
+        run: swiftc Shared/Core.swift Tests/main.swift -o /tmp/rules && /tmp/rules | tee /tmp/r && grep -q "ALL PASS" /tmp/r
+      - name: Build
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project Tally.xcodeproj -scheme Tally -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E 'error:|warning:|BUILD' || { tail -40 build.log; exit 1; }
+      - name: Screenshots
+        run: |
+          mkdir shots
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']][-1])")
+          xcrun simctl boot $id; xcrun simctl bootstatus $id
+          xcrun simctl install $id build/Build/Products/Debug-iphonesimulator/Tally.app
+          for look in light dark; do
+            xcrun simctl ui $id appearance $look
+            for s in home weekly avoid edit setup; do
+              xcrun simctl launch --terminate-running-process $id com.ali.tally.k7m2q9 -demo -screen $s
+              sleep 6; xcrun simctl io $id screenshot shots/$s-$look.png
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: shots, path: shots}
