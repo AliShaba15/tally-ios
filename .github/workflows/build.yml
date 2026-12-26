@@ -33,7 +33,13 @@ jobs:
             xcrun simctl ui $id appearance $look
             for s in home weekly avoid edit setup; do
               xcrun simctl launch --terminate-running-process $id com.ali.tally.k7m2q9 -demo -screen $s
-              sleep 6; xcrun simctl io $id screenshot shots/$s-$look.png
+              sleep 6
+              case $s in edit|setup)
+                xcrun simctl io $id screenshot shots/$s-$look-early.png
+                [ $look = light ] && sample "$(pgrep -x Tally | head -1)" 3 -file shots/$s-sample.txt || true
+                sleep 30;;
+              esac
+              xcrun simctl io $id screenshot shots/$s-$look.png
             done
           done
       - name: Save screenshots to their own branch

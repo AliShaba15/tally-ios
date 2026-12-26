@@ -65,7 +65,16 @@ struct DetailView: View {
         if habit.kind == .weekly {
             VStack(alignment: .leading, spacing: 10) {
                 Text("\(habit.done(inWeekOf: store.today)) of \(habit.target(inWeekOf: store.today)) this week").font(.headline)
-                wideButton(marked ? "Undo today's check-in" : "Check in today") { store.toggle(id, on: store.today) }
+                if marked {
+                    wideButton("Undo today's check-in") { store.toggle(id, on: store.today) }
+                } else {
+                    Button { store.toggle(id, on: store.today) } label: {
+                        Text("Check in today").fontWeight(.semibold).foregroundStyle(.white).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(habit.tint)
+                }
             }
         } else if marked {
             VStack(alignment: .leading, spacing: 10) {
